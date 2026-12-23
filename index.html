@@ -1,0 +1,67 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Lexora</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(1150px,92%);background:#0c1018;color:#eff5ff;font:15px/1.55 system-ui;--a:#78e4bf}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:24px 0;border-bottom:1px solid #293141}b{font-size:19px}small,label,footer{font:12px/1.6 monospace;color:#b5c1d7}i{color:var(--a);font-style:normal}h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.05em;margin:30px 0 0}p{color:#bbcadf;margin:4px 0 24px}main{display:grid;grid-template-columns:320px 1fr;gap:20px}aside,section,article{background:#151c29;border:1px solid #2c3649;border-radius:18px;padding:21px;min-width:0}h2{font-size:17px;margin:0 0 14px}input,textarea,select,button{font:inherit;color:inherit;background:#0d131e;border:1px solid #354055;border-radius:9px;padding:11px;width:100%;margin:6px 0 14px;accent-color:var(--a)}textarea{font:13px/1.6 monospace;resize:vertical;height:195px}button{cursor:pointer;width:auto;background:#202a3b;font-size:13px;margin:0}button:hover{border-color:var(--a)}#run{background:var(--a);width:100%;font-weight:750;color:#0b1320;font-size:15px;margin:5px 0 15px}label{display:block}article{background:#101622;margin:12px 0;padding:14px;overflow-wrap:anywhere}strong{overflow-wrap:anywhere;display:block;font-size:24px;color:var(--a)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stats article{margin:0;padding:10px}svg{width:100%;display:block;touch-action:manipulation}footer{padding:20px 0}em{display:block;background:var(--a);height:5px;border-radius:8px;margin-top:10px}#error{color:#ff998f}#chart{overflow:auto} @media(max-width:800px){main{grid-template-columns:1fr}aside,section{padding:14px}strong{font-size:18px}.stats article{padding:7px}textarea{height:130px}small{font-size:11px}}
+</style>
+<header><b><i>◈</i> Lexora</b><small>ASTRA LABS　 /　 01 / NLP</small></header>
+<h1>Search your notes<i>.</i></h1><p>Rank passages with BM25 and inspect the contribution of each search term.</p>
+<main><aside><h2>Workspace</h2><label>Search terms<input id=query value="word vectors"></label><label>Matching<select id=mode><option>Any term</option><option>All terms</option></select></label><label>One passage per line<textarea id=data spellcheck=false>Word vectors represent words as points in a shared space.
+CBOW predicts a target word from its context.
+Skip-gram predicts nearby words from a central word.
+Cosine similarity compares the direction of two vectors.
+Word embeddings are dense vectors learned from text.
+Tokenization splits text into smaller units.</textarea></label>
+<button id=run>Rank passages　→</button><div class=row><button id=reset>Load example</button><button id=save>Export JSON ↓</button></div><div id=error role=alert></div></aside>
+<section><h2>Search results</h2><div id=stats class=stats></div><div id=chart></div><div id=detail></div></section></main>
+<footer><span>●　Local processing</span><span>Changes save in this browser when available</span></footer>
+<script>
+const $=id=>document.getElementById(id), colors=['#78e4bf','#ffad78','#a69aff','#70c7ff','#ff84af','#d7ed78','#f3d1ff','#65e4ce']
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const fields=[...document.querySelectorAll('input,select,textarea')]
+const initial=fields.map(e=>e.value)
+let report
+function show(metrics,chart,detail,res){
+ $('stats').innerHTML=Object.entries(metrics).map(([k,v])=>'<article><small>'+k+'</small><strong>'+v+'</strong></article>').join('')
+ $('chart').innerHTML=chart
+ $('detail').innerHTML=detail
+ report=res
+}
+function render(){
+ $('error').textContent=''
+ try{
+ const lines=$('data').value.trim().split(/\n/).map(s=>s.trim()).filter(Boolean)
+ if(!lines.length||lines.length>500||$('data').value.length>50000)throw Error('Enter 1–500 lines up to 50,000 characters.')
+ compute(lines)
+ try{localStorage.setItem('Lexora',JSON.stringify(fields.map(e=>e.value)))}catch{}
+ }catch(e){show({},'','',null);$('error').textContent=e.message}
+}
+$('save').onclick=()=>{
+ if(!report)return
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({inputs:Object.fromEntries(fields.map(f=>[f.id,f.value])),results:report},null,2)],{type:'application/json'}))
+ a.download='Lexora.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+$('run').onclick=render
+function restore(values){fields.forEach((e,i)=>e.value=values[i]);render()}
+$('reset').onclick=()=>restore(initial)
+fields.forEach(e=>e.onchange=render)
+function compute(lines){
+ const tokens=s=>s.toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu)||[]
+ const q=[...new Set(tokens($('query').value))]
+ if(!q.length||q.length>30)throw Error('Search for 1–30 terms.')
+ const docs=lines.map(tokens),n=docs.length,avg=docs.reduce((a,d)=>a+d.length,0)/n||1
+ const weights=q.map(t=>Math.log((n+1)/(docs.filter(d=>d.includes(t)).length+.5)))
+ const ranked=docs.map((d,i)=>{
+ const terms=q.map((term,j)=>{
+ const f=d.filter(w=>w===term).length
+ return {term,f,score:weights[j]*f*2.5/(f+1.5*(.25+.75*d.length/avg))}
+ }).filter(t=>t.f)
+ return {line:i+1,text:lines[i],terms,score:terms.reduce((a,t)=>a+t.score,0)}
+ }).filter(r=>r.terms.length&&($('mode').value==='Any term'||r.terms.length===q.length)).sort((a,b)=>b.score-a.score)
+ show({Passages:n,Matches:ranked.length,'Top score':(ranked[0]?.score||0).toFixed(2)},'',
+ ranked.map(r=>'<article><div class=row><small>PASSAGE '+r.line+'</small><i>'+r.score.toFixed(3)+'</i></div><em style="width:'+100*r.score/ranked[0].score+'%"></em><br>'+esc(r.text)+'<br><small>'+r.terms.map(t=>esc(t.term)+' × '+t.f+'　+'+t.score.toFixed(2)).join(' • ')+'</small></article>').join('')||'<p>No matches. Try a different term.</p>',ranked)
+}
+
+let previous
+try{previous=JSON.parse(localStorage.getItem('Lexora'))}catch{}
+restore(previous||initial)
+</script></html>
