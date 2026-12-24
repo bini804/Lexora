@@ -15,7 +15,7 @@ Tokenization splits text into smaller units.</textarea></label>
 <footer><span>●　Local processing</span><span>Changes save in this browser when available</span></footer>
 <script>
 const $=id=>document.getElementById(id), colors=['#78e4bf','#ffad78','#a69aff','#70c7ff','#ff84af','#d7ed78','#f3d1ff','#65e4ce']
-const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
 const fields=[...document.querySelectorAll('input,select,textarea')]
 const initial=fields.map(e=>e.value)
 let report

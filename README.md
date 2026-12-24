@@ -1,6 +1,16 @@
 # Lexora
 
-Rank passages with BM25 and inspect the contribution of each search term.
+**Information retrieval** · Search your notes and see exactly how each term contributes to a BM25 score.
+
+![Two ranked passages matching both word and vectors, with their score breakdowns](./preview.png)
+
+**[Download app ZIP](https://github.com/bini804/Lexora/archive/refs/heads/main.zip)** · [Full-size preview](./preview.png) · [Tests](./test.cjs)
+
+Extract the ZIP and open `index.html` in a browser. The app runs offline.
+
+> **Try it** — Search for **word vectors** and select **All terms**. Two passages match. Compare how much each term contributes.
+
+## Using the app
 
 Open index.html in a modern browser. All code, styling and examples are embedded. No installation or network required. Edit the sample, press Rank passages, then export JSON for analysis. Load example resets browser state. Local storage is optional and may be disabled for local files.
 
